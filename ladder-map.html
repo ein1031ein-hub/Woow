@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상담 신청 사다리타기</title>
+<style>
+  :root {
+    --primary: #6b7fd7;
+    --primary-dark: #4c5bb8;
+    --crisis: #d9534f;
+    --border: #e7e4dd;
+    --bg: #fbfaf7;
+    --text: #2c2c34;
+    --text-muted: #6b6b76;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 1.35rem; margin: 0 0 6px; }
+  .lede { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 20px; }
+
+  .ladder-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 10px 20px;
+  }
+
+  .node-row {
+    display: grid;
+    gap: 4px;
+  }
+  .node-row.top { margin-bottom: 4px; }
+  .node-row.bottom { margin-top: 4px; }
+
+  button.top-node {
+    font-family: inherit;
+    cursor: pointer;
+    background: #f5f6fd;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 2px;
+    font-size: 0.72rem;
+    text-align: center;
+    color: var(--text);
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.25;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  button.top-node:hover:not(:disabled) { border-color: var(--primary); }
+  button.top-node:disabled { cursor: default; opacity: 0.55; }
+  button.top-node.active {
+    border-color: var(--primary-dark);
+    background: var(--primary);
+    color: #fff;
+    transform: translateY(-2px);
+  }
+
+  .bottom-node {
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 2px;
+    font-size: 0.72rem;
+    text-align: center;
+    min-height: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.3;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    transition: border-color 0.2s, background 0.2s, color 0.2s;
+  }
+  .bottom-node .sub {
+    font-size: 0.58rem;
+    margin-top: 2px;
+  }
+  .bottom-node.lit {
+    border-color: var(--primary-dark);
+    background: #eef0fc;
+    color: var(--primary-dark);
+    font-weight: 700;
+  }
+
+  svg#ladderSvg { width: 100%; display: block; }
+  .rail { stroke: #d9d6cd; stroke-width: 3; }
+  .rung { stroke: #d9d6cd; stroke-width: 3; }
+  .trace-path {
+    fill: none;
+    stroke: var(--primary-dark);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .trace-dot { fill: var(--primary-dark); }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .controls .hint { font-size: 0.78rem; color: var(--text-muted); }
+  button.reshuffle {
+    font-family: inherit;
+    font-size: 0.8rem;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+  }
+  button.reshuffle:hover { border-color: var(--primary); }
+
+  .crisis-btn {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+    text-align: center;
+    background: #fdf2f1;
+    border: 1.5px solid var(--crisis);
+    color: var(--crisis);
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .crisis-btn:hover { background: #fbe4e2; }
+
+  .result {
+    display: none;
+    margin-top: 18px;
+    padding: 18px;
+    border-radius: 14px;
+    background: #f5f6fd;
+    border: 1px solid var(--primary);
+  }
+  .result.show { display: block; }
+  .result h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .result .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .result p { margin: 6px 0 0; font-size: 0.9rem; color: var(--text-muted); }
+  .result .cta {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 9px 16px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+
+  .legend {
+    margin-top: 22px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .legend summary { cursor: pointer; font-weight: 700; color: var(--text); }
+  .legend ul { padding-left: 18px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>상담 신청 사다리타기</h1>
+  <p class="lede">지금 어떤 고민이 있으신지 위에서 눌러보세요. 사다리를 타고 내려가면 어떤 상담을, 어디서(이룸/딜라이트) 신청하면 되는지 알려드려요.</p>
+
+  <div class="ladder-box">
+    <div class="node-row top" id="topRow"></div>
+    <svg id="ladderSvg" viewBox="0 0 500 260" preserveAspectRatio="none"></svg>
+    <div class="node-row bottom" id="bottomRow"></div>
+
+    <div class="controls">
+      <span class="hint">고민을 누르면 사다리를 따라 내려가요</span>
+      <button class="reshuffle" id="reshuffleBtn" type="button">사다리 다시 섞기</button>
+    </div>
+
+    <button class="crisis-btn" id="crisisBtn" type="button">지금 많이 위급해요 — 사다리 없이 바로 연결</button>
+  </div>
+
+  <div class="result" id="result"></div>
+
+  <details class="legend">
+    <summary>고민 문구 전체 보기</summary>
+    <ul id="legendList"></ul>
+  </details>
+</div>
+
+<script>
+// 상담 유형 정의 — 이용후기 필터와 같은 이름을 씁니다 (사다리타기 ↔ 이용후기 카테고리 통일 제안)
+const CATEGORIES = [
+  {
+    key: "study",
+    shortLabel: "학업/성적",
+    worry: "학업/성적 고민이에요 (지금 전공이 안 맞는 것 같아요)",
+    type: "학습상담",
+    route: "이룸",
+    desc: "이룸 사이트의 '통합상담 &gt; 학습' 영역에서 신청합니다.",
+  },
+  {
+    key: "career",
+    shortLabel: "진로/취업",
+    worry: "진로/취업 고민이에요 (모의면접이 필요해요 / 취업클리닉 받고 싶어요)",
+    type: "진로·취업상담",
+    route: "이룸",
+    desc: "이룸 사이트의 '통합상담 &gt; 진로/취업' 영역에서 신청합니다.",
+  },
+  {
+    key: "psych",
+    shortLabel: "대인관계",
+    worry: "사람들과의 관계가 힘들어요",
+    type: "심리상담",
+    route: "이룸",
+    desc: "이룸 사이트의 '통합상담 &gt; 심리' 영역에서 신청합니다. 5개 영역 중 유일하게 별도 절차(자기진단 체크리스트 등)가 있습니다.",
+  },
+  {
+    key: "startup",
+    shortLabel: "창업",
+    worry: "창업 관련 고민이 있어요",
+    type: "창업상담",
+    route: "이룸",
+    desc: "이룸 사이트의 '통합상담 &gt; 창업' 영역에서 신청합니다.",
+  },
+  {
+    key: "group",
+    shortLabel: "여러 사람과 얘기",
+    worry: "여러 사람과 얘기를 나누고 싶어요",
+    type: "집단상담",
+    route: "딜라이트",
+    desc: "딜라이트(학생상담센터) 사이트에서 직접 신청합니다.",
+  },
+];
+
+const N = CATEGORIES.length;
+const SVG_W = 500, SVG_H = 260;
+const COL_W = SVG_W / N;
+const colX = (i) => (i + 0.5) * COL_W;
+
+let bottomOrder = [];   // bottomOrder[col] = category index shown at that bottom column
+let rungs = [];         // {col, level}
+let numLevels = 0;
+let busy = false;
+
+function shuffledIndices(n) {
+  const arr = [...Array(n).keys()];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// 임의 순열을 인접 교환(사다리 가로줄)들로 분해 — 버블 정렬 방식
+function buildLadder() {
+  bottomOrder = shuffledIndices(N);
+  const want = new Array(N); // want[category] = desired bottom column
+  bottomOrder.forEach((cat, col) => { want[cat] = col; });
+
+  const state = [...Array(N).keys()]; // state[col] = category currently in that column
+  rungs = [];
+  let level = 0;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let c = 0; c < N - 1; c++) {
+      if (want[state[c]] > want[state[c + 1]]) {
+        [state[c], state[c + 1]] = [state[c + 1], state[c]];
+        level++;
+        rungs.push({ col: c, level });
+        changed = true;
+      }
+    }
+  }
+  numLevels = level;
+}
+
+// 특정 시작 컬럼에서 사다리를 따라 내려갔을 때의 경로(폴리라인 좌표) 계산
+function traceRoute(startCol) {
+  const points = [];
+  let col = startCol;
+  const y0 = 20, y1 = SVG_H - 20;
+  const levelY = (lv) => y0 + (lv / (numLevels + 1)) * (y1 - y0);
+
+  points.push([colX(col), y0]);
+  const sortedRungs = [...rungs].sort((a, b) => a.level - b.level);
+  for (const r of sortedRungs) {
+    if (r.col === col || r.col + 1 === col) {
+      const y = levelY(r.level);
+      points.push([colX(col), y]);
+      col = r.col === col ? col + 1 : col - 1;
+      points.push([colX(col), y]);
+    }
+  }
+  points.push([colX(col), y1]);
+  return { points, endCol: col };
+}
+
+function renderStaticLadder() {
+  const svg = document.getElementById("ladderSvg");
+  svg.setAttribute("viewBox", `0 0 ${SVG_W} ${SVG_H}`);
+  svg.innerHTML = "";
+  const y0 = 20, y1 = SVG_H - 20;
+
+  for (let c = 0; c < N; c++) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", colX(c)); line.setAttribute("y1", y0);
+    line.setAttribute("x2", colX(c)); line.setAttribute("y2", y1);
+    line.setAttribute("class", "rail");
+    svg.appendChild(line);
+  }
+
+  const levelY = (lv) => y0 + (lv / (numLevels + 1)) * (y1 - y0);
+  for (const r of rungs) {
+    const y = levelY(r.level);
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", colX(r.col)); line.setAttribute("y1", y);
+    line.setAttribute("x2", colX(r.col + 1)); line.setAttribute("y2", y);
+    line.setAttribute("class", "rung");
+    svg.appendChild(line);
+  }
+}
+
+function renderNodes() {
+  const topRow = document.getElementById("topRow");
+  const bottomRow = document.getElementById("bottomRow");
+  topRow.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+  bottomRow.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+  topRow.innerHTML = "";
+  bottomRow.innerHTML = "";
+
+  CATEGORIES.forEach((cat, i) => {
+    const btn = document.createElement("button");
+    btn.className = "top-node";
+    btn.type = "button";
+    btn.textContent = cat.shortLabel;
+    btn.title = cat.worry;
+    btn.dataset.idx = i;
+    btn.addEventListener("click", () => runLadder(i));
+    topRow.appendChild(btn);
+  });
+
+  const bottomNodes = new Array(N);
+  bottomOrder.forEach((catIdx, col) => {
+    const div = document.createElement("div");
+    div.className = "bottom-node";
+    div.dataset.col = col;
+    const shortType = CATEGORIES[catIdx].type.replace("상담", "");
+    div.innerHTML = `${shortType}<span class="sub">상담 · ${CATEGORIES[catIdx].route}</span>`;
+    bottomNodes[col] = div;
+  });
+  bottomNodes.forEach((n) => bottomRow.appendChild(n));
+
+  const legendList = document.getElementById("legendList");
+  legendList.innerHTML = CATEGORIES.map(c => `<li><strong>${c.shortLabel}</strong> — ${c.worry}</li>`).join("");
+}
+
+function setup() {
+  buildLadder();
+  renderNodes();
+  renderStaticLadder();
+  document.getElementById("result").classList.remove("show");
+}
+
+function runLadder(startIdx) {
+  if (busy) return;
+  busy = true;
+
+  const topButtons = [...document.querySelectorAll(".top-node")];
+  topButtons.forEach((b, i) => {
+    b.disabled = true;
+    b.classList.toggle("active", i === startIdx);
+  });
+  document.querySelectorAll(".bottom-node").forEach(n => n.classList.remove("lit"));
+
+  const { points, endCol } = traceRoute(startIdx);
+  const svg = document.getElementById("ladderSvg");
+
+  const oldPath = svg.querySelector(".trace-path");
+  if (oldPath) oldPath.remove();
+  const oldDot = svg.querySelector(".trace-dot");
+  if (oldDot) oldDot.remove();
+
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  path.setAttribute("class", "trace-path");
+  path.setAttribute("points", "");
+  svg.appendChild(path);
+
+  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  dot.setAttribute("class", "trace-dot");
+  dot.setAttribute("r", "6");
+  dot.setAttribute("cx", points[0][0]);
+  dot.setAttribute("cy", points[0][1]);
+  svg.appendChild(dot);
+
+  // 좌표를 촘촘히 보간해서 점이 부드럽게 내려가도록 함
+  const steps = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[i + 1];
+    const segSteps = 14;
+    for (let s = 1; s <= segSteps; s++) {
+      const t = s / segSteps;
+      steps.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+    }
+  }
+
+  let idx = 0;
+  const drawn = [points[0]];
+  const timer = setInterval(() => {
+    if (idx >= steps.length) {
+      clearInterval(timer);
+      finishLadder(startIdx, endCol, topButtons);
+      return;
+    }
+    const p = steps[idx];
+    drawn.push(p);
+    path.setAttribute("points", drawn.map(pt => pt.join(",")).join(" "));
+    dot.setAttribute("cx", p[0]);
+    dot.setAttribute("cy", p[1]);
+    idx++;
+  }, 14);
+}
+
+function finishLadder(startIdx, endCol, topButtons) {
+  const cat = CATEGORIES[startIdx];
+  const bottomNode = document.querySelector(`.bottom-node[data-col="${endCol}"]`);
+  if (bottomNode) bottomNode.classList.add("lit");
+
+  const result = document.getElementById("result");
+  result.innerHTML = `
+    <span class="badge">${cat.route}</span>
+    <h3>${cat.type}</h3>
+    <p>${cat.desc}</p>
+    <a class="cta" href="#" onclick="return false;">${cat.route} 사이트로 이동 (준비 중)</a>
+  `;
+  result.classList.add("show");
+  result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  topButtons.forEach(b => { b.disabled = false; });
+  busy = false;
+}
+
+document.getElementById("reshuffleBtn").addEventListener("click", () => {
+  if (busy) return;
+  setup();
+});
+
+document.getElementById("crisisBtn").addEventListener("click", () => {
+  const result = document.getElementById("result");
+  result.innerHTML = `
+    <span class="badge" style="background:#d9534f;">위기상담</span>
+    <h3>지금 많이 위급하신가요?</h3>
+    <p>다른 단계를 거치지 않고 바로 연락해 주세요.</p>
+    <a class="cta" style="background:#d9534f;" href="tel:129">☎ 129 (보건복지상담센터)</a>
+    <a class="cta" style="background:#d9534f; margin-left:8px;" href="tel:1577-0199">☎ 1577-0199</a>
+  `;
+  result.classList.add("show");
+  result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+setup();
+</script>
+
+</body>
+</html>
